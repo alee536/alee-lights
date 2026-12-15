@@ -1,3 +1,5 @@
+import logging
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
@@ -5,6 +7,9 @@ from django.core.mail import EmailMessage
 from django.conf import settings
 from .models import Product, ProductImage, Testimonial, GalleryImage, HeroSlide
 from .forms import ContactInquiryForm
+
+
+logger = logging.getLogger(__name__)
 
 
 @require_GET
@@ -176,9 +181,9 @@ def submit_inquiry(request):
                 headers={'X-Customer-Name': inquiry.full_name, 'X-Customer-Email': inquiry.email},
             )
             email.content_subtype = 'html'
-            email.send(fail_silently=True)
+            email.send(fail_silently=False)
         except Exception:
-            pass  # Email failure should not block the response
+            logger.exception('Failed to send notification for contact inquiry %s', inquiry.pk)
         return JsonResponse({
             'success': True,
             'message': 'Your inquiry has been received. We\'ll contact you within 24 hours.'

@@ -271,12 +271,36 @@ document.addEventListener('DOMContentLoaded', function () {
     const formContainer = document.getElementById('form-container');
     const formSuccess = document.getElementById('form-success');
     const submitBtn = document.getElementById('submit-btn');
+    const formStatus = document.getElementById('contact-form-status');
+
+    function showContactFormStatus(message, isError) {
+        if (!formStatus) return;
+
+        formStatus.textContent = message;
+        formStatus.classList.remove(
+            'hidden',
+            'border-red-200',
+            'bg-red-50',
+            'text-red-700',
+            'border-green-200',
+            'bg-green-50',
+            'text-green-700'
+        );
+        formStatus.classList.add(
+            isError ? 'border-red-200' : 'border-green-200',
+            isError ? 'bg-red-50' : 'bg-green-50',
+            isError ? 'text-red-700' : 'text-green-700'
+        );
+        formStatus.setAttribute('role', isError ? 'alert' : 'status');
+    }
 
     if (contactForm) {
         contactForm.addEventListener('submit', function (e) {
             e.preventDefault();
 
             const formData = new FormData(contactForm);
+            showContactFormStatus('', false);
+            formStatus.classList.add('hidden');
             submitBtn.textContent = 'Submitting...';
             submitBtn.disabled = true;
 
@@ -287,7 +311,46 @@ document.addEventListener('DOMContentLoaded', function () {
                 },
                 body: formData,
             })
-            .then(function (response) { return response.json(); })
+            .then(function (response) {
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.toLowerCase().includes('application/json')) {
+                    if (response.status === 403) {
+                        throw new Error('Your security check expired. Refresh the page and submit your request again.');
+                    }
+                    throw new Error('The quote service returned an unexpected response. It may be waking up; wait about a minute, then try again.');
+                }
+
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        if (response.status === 400 && data.errors) {
+                            const fieldLabels = {
+                                full_name: 'Name',
+                                email: 'Email',
+                                phone: 'Phone',
+                                event_date: 'Event date',
+                                event_type: 'Event type',
+                                rental_duration: 'Rental duration',
+                                message: 'Message',
+                            };
+                            const errors = Object.keys(data.errors).map(function (field) {
+                                return (fieldLabels[field] || field) + ': ' + data.errors[field].join(' ');
+                            });
+                            throw new Error(errors.join(' '));
+                        }
+                        if (response.status === 429) {
+                            throw new Error('Too many requests. Please wait a few minutes before trying again.');
+                        }
+                        if (response.status >= 500) {
+                            throw new Error('We could not save your request right now. Please wait about a minute and try again.');
+                        }
+                        throw new Error('Your request could not be submitted. Please refresh the page and try again.');
+                    }
+                    if (!data.success) {
+                        throw new Error(data.message || 'Please check the form details and try again.');
+                    }
+                    return data;
+                });
+            })
             .then(function (data) {
                 if (data.success) {
                     formContainer.classList.add('hidden');
@@ -300,14 +363,13 @@ document.addEventListener('DOMContentLoaded', function () {
                         submitBtn.textContent = 'Submit Inquiry';
                         submitBtn.disabled = false;
                     }, 5000);
-                } else {
-                    alert('Please check all fields and try again.');
-                    submitBtn.textContent = 'Submit Inquiry';
-                    submitBtn.disabled = false;
                 }
             })
-            .catch(function () {
-                alert('An error occurred. Please try again or contact us at aleelights786@gmail.com');
+            .catch(function (error) {
+                const message = error instanceof TypeError
+                    ? 'We could not connect to the quote service. Check your connection, wait about a minute, and try again.'
+                    : error.message || 'We could not submit your request. Please try again or contact aleelights786@gmail.com.';
+                showContactFormStatus(message, true);
                 submitBtn.textContent = 'Submit Inquiry';
                 submitBtn.disabled = false;
             });

@@ -1,7 +1,8 @@
-from datetime import date
+from datetime import date, timedelta
 
+from django.core import mail
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import ContactInquiry
@@ -70,3 +71,37 @@ class AdminDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'status': 'ok'})
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class ContactInquirySubmissionTests(TestCase):
+    def test_valid_quote_is_saved_and_returns_success(self):
+        response = self.client.post(reverse('submit_inquiry'), {
+            'full_name': 'Test Customer',
+            'email': 'customer@example.com',
+            'phone': '03001234567',
+            'event_date': (date.today() + timedelta(days=10)).isoformat(),
+            'event_type': 'wedding',
+            'rental_duration': '5days',
+            'message': 'Test inquiry',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        self.assertEqual(ContactInquiry.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_invalid_quote_returns_field_errors_without_saving(self):
+        response = self.client.post(reverse('submit_inquiry'), {
+            'full_name': 'Test Customer',
+            'email': 'invalid-email',
+            'phone': '03001234567',
+            'event_date': (date.today() + timedelta(days=10)).isoformat(),
+            'event_type': 'wedding',
+            'rental_duration': '5days',
+            'message': '',
+        })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('email', response.json()['errors'])
+        self.assertEqual(ContactInquiry.objects.count(), 0)
