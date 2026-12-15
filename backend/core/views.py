@@ -1,10 +1,15 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.core.mail import EmailMessage
 from django.conf import settings
 from .models import Product, ProductImage, Testimonial, GalleryImage, HeroSlide
 from .forms import ContactInquiryForm
+
+
+@require_GET
+def health_check(request):
+    return JsonResponse({'status': 'ok'})
 
 
 def home(request):

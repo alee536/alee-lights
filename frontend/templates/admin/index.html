@@ -1,0 +1,188 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static admin_dashboard %}
+
+{% block bodyclass %}{{ block.super }} alee-dashboard-page{% endblock %}
+
+{% block content %}
+    {% dashboard_data user as dashboard %}
+    <div class="alee-dashboard">
+        <section class="alee-welcome">
+            <div>
+                <p class="alee-eyebrow">ALEELIGHTS ADMIN</p>
+                <h1>Welcome back, {{ user.get_short_name|default:user.username }}</h1>
+                <p>Manage your lighting packages, customer inquiries and storefront content.</p>
+            </div>
+            {% if perms.core.add_product %}
+                <a class="alee-primary-action" href="{% url 'admin:core_product_add' %}">＋ Add package</a>
+            {% endif %}
+        </section>
+
+        <section class="alee-stat-grid" aria-label="Store overview">
+            {% if dashboard.inquiries != None %}
+                <a class="alee-stat-card" href="{% url 'admin:core_contactinquiry_changelist' %}">
+                    <span class="alee-stat-icon">✉</span>
+                    <span class="alee-stat-label">Customer inquiries</span>
+                    <strong>{{ dashboard.inquiries }}</strong>
+                    <span class="alee-stat-foot">{{ dashboard.inquiries_this_month }} received this month</span>
+                </a>
+            {% endif %}
+            {% if dashboard.products != None %}
+                <a class="alee-stat-card" href="{% url 'admin:core_product_changelist' %}">
+                    <span class="alee-stat-icon">✦</span>
+                    <span class="alee-stat-label">Lighting packages</span>
+                    <strong>{{ dashboard.products }}</strong>
+                    <span class="alee-stat-foot">{{ dashboard.featured_products }} featured on the site</span>
+                </a>
+            {% endif %}
+            {% if dashboard.testimonials != None %}
+                <a class="alee-stat-card" href="{% url 'admin:core_testimonial_changelist' %}">
+                    <span class="alee-stat-icon">☆</span>
+                    <span class="alee-stat-label">Testimonials</span>
+                    <strong>{{ dashboard.testimonials }}</strong>
+                    <span class="alee-stat-foot">Manage testimonials <span aria-hidden="true">→</span></span>
+                </a>
+            {% endif %}
+            {% if dashboard.gallery != None %}
+                <a class="alee-stat-card" href="{% url 'admin:core_galleryimage_changelist' %}">
+                    <span class="alee-stat-icon">▧</span>
+                    <span class="alee-stat-label">Gallery photos</span>
+                    <strong>{{ dashboard.gallery }}</strong>
+                    <span class="alee-stat-foot">Manage gallery <span aria-hidden="true">→</span></span>
+                </a>
+            {% endif %}
+            {% if dashboard.slides != None %}
+                <a class="alee-stat-card" href="{% url 'admin:core_heroslide_changelist' %}">
+                    <span class="alee-stat-icon">◈</span>
+                    <span class="alee-stat-label">Hero slides</span>
+                    <strong>{{ dashboard.slides }}</strong>
+                    <span class="alee-stat-foot">{{ dashboard.active_slides }} currently active</span>
+                </a>
+            {% endif %}
+        </section>
+
+        <div class="alee-insights-grid">
+            {% if perms.core.view_contactinquiry or perms.core.change_contactinquiry %}
+                <section class="alee-panel alee-activity-panel">
+                    <div class="alee-panel-heading">
+                        <div>
+                            <p class="alee-eyebrow">LEAD ACTIVITY</p>
+                            <h2>Inquiries over the last 7 days</h2>
+                        </div>
+                        <span class="alee-range-label">This week</span>
+                    </div>
+                    <div class="alee-chart" role="img" aria-label="Daily customer inquiries for the last seven days">
+                        {% for point in dashboard.inquiry_activity %}
+                            <div class="alee-chart-day">
+                                <span class="alee-chart-count">{{ point.count }}</span>
+                                <div class="alee-chart-track">
+                                    <span class="alee-chart-bar" style="height: {{ point.height }}%"></span>
+                                </div>
+                                <span class="alee-chart-label">{{ point.label }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endif %}
+
+            {% if perms.core.view_galleryimage or perms.core.change_galleryimage or perms.core.view_heroslide or perms.core.change_heroslide %}
+                <section class="alee-panel alee-media-panel">
+                    <div class="alee-panel-heading">
+                        <div>
+                            <p class="alee-eyebrow">STOREFRONT CONTENT</p>
+                            <h2>Media at a glance</h2>
+                        </div>
+                    </div>
+                    {% if perms.core.view_heroslide or perms.core.change_heroslide %}
+                        <a class="alee-hero-preview" href="{% url 'admin:core_heroslide_changelist' %}">
+                            {% if dashboard.featured_slide %}
+                                <img src="{{ dashboard.featured_slide.image.url }}" alt="">
+                                <span class="alee-hero-preview-copy">
+                                    <strong>{{ dashboard.featured_slide.title }}</strong>
+                                    <span>{{ dashboard.active_slides }} active slide{{ dashboard.active_slides|pluralize }}</span>
+                                </span>
+                            {% else %}
+                                <span class="alee-no-hero">No active hero slides — add one to replace the homepage fallback.</span>
+                            {% endif %}
+                        </a>
+                    {% endif %}
+                    {% if perms.core.view_galleryimage or perms.core.change_galleryimage %}
+                        <div class="alee-gallery-preview">
+                            {% for image in dashboard.gallery_preview %}
+                                <a href="{% url 'admin:core_galleryimage_change' image.pk %}" title="{{ image.title }}">
+                                    <img src="{{ image.image.url }}" alt="{{ image.title }}">
+                                </a>
+                            {% empty %}
+                                <a class="alee-gallery-empty" href="{% url 'admin:core_galleryimage_add' %}">Add the first gallery photo</a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </section>
+            {% endif %}
+        </div>
+
+        <div class="alee-dashboard-grid">
+            {% if perms.core.view_contactinquiry or perms.core.change_contactinquiry %}
+                <section class="alee-panel">
+                    <div class="alee-panel-heading">
+                        <div>
+                            <p class="alee-eyebrow">CUSTOMER ACTIVITY</p>
+                            <h2>Recent inquiries</h2>
+                        </div>
+                        <a href="{% url 'admin:core_contactinquiry_changelist' %}">View all <span aria-hidden="true">→</span></a>
+                    </div>
+                    {% if dashboard.recent_inquiries %}
+                        <div class="alee-inquiry-list">
+                            {% for inquiry in dashboard.recent_inquiries %}
+                                <a class="alee-inquiry-row" href="{% url 'admin:core_contactinquiry_change' inquiry.pk %}">
+                                    <span class="alee-avatar">{{ inquiry.full_name|first|upper }}</span>
+                                    <span class="alee-inquiry-info">
+                                        <strong>{{ inquiry.full_name }}</strong>
+                                        <span>{{ inquiry.get_event_type_display }} · {{ inquiry.get_rental_duration_display }}</span>
+                                    </span>
+                                    <time datetime="{{ inquiry.created_at|date:'c' }}">{{ inquiry.created_at|date:"M j" }}</time>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="alee-empty-state">No inquiries yet. New customer requests will appear here.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+
+            <section class="alee-panel alee-shortcuts">
+                <div class="alee-panel-heading">
+                    <div>
+                        <p class="alee-eyebrow">QUICK ACTIONS</p>
+                        <h2>Manage your store</h2>
+                    </div>
+                </div>
+                <div class="alee-shortcut-list">
+                    {% if perms.core.add_product %}
+                        <a href="{% url 'admin:core_product_add' %}"><span>✦</span><strong>Add lighting package</strong><span aria-hidden="true">→</span></a>
+                    {% endif %}
+                    {% if perms.core.add_galleryimage %}
+                        <a href="{% url 'admin:core_galleryimage_add' %}"><span>▧</span><strong>Add gallery photo</strong><span aria-hidden="true">→</span></a>
+                    {% endif %}
+                    {% if perms.core.add_heroslide %}
+                        <a href="{% url 'admin:core_heroslide_add' %}"><span>◈</span><strong>Add hero slide</strong><span aria-hidden="true">→</span></a>
+                    {% endif %}
+                    {% if perms.core.add_testimonial %}
+                        <a href="{% url 'admin:core_testimonial_add' %}"><span>☆</span><strong>Add testimonial</strong><span aria-hidden="true">→</span></a>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+
+        <section class="alee-panel alee-content-panel">
+            <div class="alee-panel-heading">
+                <div>
+                    <p class="alee-eyebrow">CONTENT LIBRARY</p>
+                    <h2>All content</h2>
+                </div>
+            </div>
+            <div id="content-main">
+                {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+            </div>
+        </section>
+    </div>
+{% endblock %}
