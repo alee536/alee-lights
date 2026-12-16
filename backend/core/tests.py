@@ -7,6 +7,7 @@ from django.core import mail
 from django.contrib.auth import authenticate, get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import AdminNotification, ContactInquiry, Quote, QuoteItem
 
@@ -54,6 +55,7 @@ class AdminDashboardTests(TestCase):
         self.assertContains(response, 'images/alee-lights-ald-icon.png')
         self.assertContains(response, 'images/alee-lights-logo-light.png')
         self.assertContains(response, 'images/alee-lights-logo-dark.png')
+        self.assertContains(response, f'{timezone.localtime().year} AleeLights. All rights reserved.')
 
     def test_admin_branding_uses_dark_header_logo(self):
         self.client.force_login(self.admin_user)
