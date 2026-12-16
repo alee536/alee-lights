@@ -160,6 +160,19 @@ class AdminPasswordResetTests(TestCase):
         self.assertEqual(repeated_response.status_code, 409)
 
     @patch.dict(os.environ, {'ADMIN_PASSWORD_RESET_TOKEN': 'test-reset-token-with-sufficient-entropy'})
+    def test_reset_creates_admin_if_missing(self):
+        self.user.delete()
+
+        response = self.post_reset()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        admin = get_user_model().objects.get(username='Alee')
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password('new-strong-password-456!'))
+
+    @patch.dict(os.environ, {'ADMIN_PASSWORD_RESET_TOKEN': 'test-reset-token-with-sufficient-entropy'})
     def test_reset_rejects_mismatched_confirmation_without_changing_password(self):
         response = self.post_reset(password_confirmation='different-password-789!')
 

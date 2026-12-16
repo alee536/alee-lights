@@ -53,9 +53,11 @@ def reset_admin_password(request):
     user_model = get_user_model()
     user = user_model.objects.filter(username='Alee', is_superuser=True).first()
     if user is None:
-        return _password_reset_response(
-            {'success': False, 'error': 'The configured administrator was not found.'},
-            status=404,
+        user = user_model(
+            username='Alee',
+            email='',
+            is_staff=True,
+            is_superuser=True,
         )
 
     try:
@@ -67,7 +69,6 @@ def reset_admin_password(request):
     audit_marker = f'One-time admin password recovery: {token_digest}'
     with transaction.atomic():
         if LogEntry.objects.filter(
-            user=user,
             action_flag=CHANGE,
             change_message=audit_marker,
         ).exists():
@@ -77,7 +78,10 @@ def reset_admin_password(request):
             )
 
         user.set_password(password)
-        user.save(update_fields=['password'])
+        if user.pk is None:
+            user.save()
+        else:
+            user.save(update_fields=['password'])
         LogEntry.objects.log_actions(
             user_id=user.pk,
             queryset=[user],
@@ -87,7 +91,7 @@ def reset_admin_password(request):
 
     return _password_reset_response({
         'success': True,
-        'message': 'Password updated. Remove ADMIN_PASSWORD_RESET_TOKEN from Render now.',
+        'message': 'Admin password set. Remove ADMIN_PASSWORD_RESET_TOKEN from Render now.',
     })
 
 
