@@ -171,6 +171,14 @@ class AdminPasswordResetTests(TestCase):
         with patch.dict(os.environ, {}, clear=True):
             response = self.post_reset()
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['error'], 'Password reset is not enabled on this service.')
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('old-strong-password-123!'))
+
+    @patch.dict(os.environ, {'ADMIN_PASSWORD_RESET_TOKEN': 'different-configured-token'})
+    def test_reset_rejects_token_that_does_not_match_render_value(self):
+        response = self.post_reset()
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn('does not match', response.json()['error'])

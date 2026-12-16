@@ -30,9 +30,15 @@ def reset_admin_password(request):
     configured_token = os.environ.get('ADMIN_PASSWORD_RESET_TOKEN', '')
     supplied_token = request.POST.get('token', '')
 
-    if not configured_token or not secrets.compare_digest(supplied_token, configured_token):
+    if not configured_token:
         return _password_reset_response(
-            {'success': False, 'error': 'Invalid or inactive reset token.'},
+            {'success': False, 'error': 'Password reset is not enabled on this service.'},
+            status=503,
+        )
+
+    if not secrets.compare_digest(supplied_token, configured_token):
+        return _password_reset_response(
+            {'success': False, 'error': 'Reset token does not match the value configured on Render.'},
             status=403,
         )
 
