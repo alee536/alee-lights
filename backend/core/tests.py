@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.core import mail
 from django.contrib.auth import get_user_model
@@ -90,6 +91,24 @@ class ContactInquirySubmissionTests(TestCase):
         self.assertTrue(response.json()['success'])
         self.assertEqual(ContactInquiry.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 1)
+
+    @patch('core.views.EmailMessage.send', side_effect=TimeoutError('SMTP connection timed out'))
+    def test_smtp_failure_does_not_fail_quote_submission(self, send_email):
+        with self.assertLogs('core.views', level='ERROR'):
+            response = self.client.post(reverse('submit_inquiry'), {
+                'full_name': 'Test Customer',
+                'email': 'customer@example.com',
+                'phone': '03001234567',
+                'event_date': (date.today() + timedelta(days=10)).isoformat(),
+                'event_type': 'wedding',
+                'rental_duration': '5days',
+                'message': '',
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        self.assertEqual(ContactInquiry.objects.count(), 1)
+        send_email.assert_called_once()
 
     def test_invalid_quote_returns_field_errors_without_saving(self):
         response = self.client.post(reverse('submit_inquiry'), {

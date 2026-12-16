@@ -71,6 +71,8 @@ python manage.py runserver
 
 For local development, you can also keep `EMAIL_HOST_PASSWORD=...` in a root `.env` file or in `backend/.env`.
 
+Render's Free web services block outbound SMTP on ports 25, 465, and 587. Quote requests are saved before the notification email is attempted, and SMTP connections have a short timeout so an email failure does not prevent the quote from being accepted. To receive email notifications from Render Free, use an email provider's HTTPS API instead of SMTP.
+
 ## Admin Panel
 
 Access `/admin/` to manage:
