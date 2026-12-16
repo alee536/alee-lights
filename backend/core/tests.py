@@ -1,8 +1,9 @@
 from datetime import date, timedelta
+import os
 from unittest.mock import patch
 
 from django.core import mail
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -124,3 +125,52 @@ class ContactInquirySubmissionTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('email', response.json()['errors'])
         self.assertEqual(ContactInquiry.objects.count(), 0)
+
+
+class AdminPasswordResetTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username='Alee',
+            email='admin@example.com',
+            password='old-strong-password-123!',
+        )
+        self.url = reverse('reset_admin_password')
+        self.token = 'test-reset-token-with-sufficient-entropy'
+
+    def post_reset(self, **overrides):
+        data = {
+            'token': self.token,
+            'password': 'new-strong-password-456!',
+            'password_confirmation': 'new-strong-password-456!',
+        }
+        data.update(overrides)
+        return self.client.post(self.url, data)
+
+    @patch.dict(os.environ, {'ADMIN_PASSWORD_RESET_TOKEN': 'test-reset-token-with-sufficient-entropy'})
+    def test_reset_changes_only_the_existing_admin_password_once(self):
+        response = self.post_reset()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('new-strong-password-456!'))
+        self.assertIsNotNone(authenticate(username='Alee', password='new-strong-password-456!'))
+
+        repeated_response = self.post_reset()
+        self.assertEqual(repeated_response.status_code, 409)
+
+    @patch.dict(os.environ, {'ADMIN_PASSWORD_RESET_TOKEN': 'test-reset-token-with-sufficient-entropy'})
+    def test_reset_rejects_mismatched_confirmation_without_changing_password(self):
+        response = self.post_reset(password_confirmation='different-password-789!')
+
+        self.assertEqual(response.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('old-strong-password-123!'))
+
+    def test_reset_is_disabled_without_render_token(self):
+        with patch.dict(os.environ, {}, clear=True):
+            response = self.post_reset()
+
+        self.assertEqual(response.status_code, 403)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('old-strong-password-123!'))

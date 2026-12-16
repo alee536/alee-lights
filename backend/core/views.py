@@ -1,5 +1,13 @@
+import hashlib
 import logging
+import os
+import secrets
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
@@ -15,6 +23,72 @@ logger = logging.getLogger(__name__)
 @require_GET
 def health_check(request):
     return JsonResponse({'status': 'ok'})
+
+
+@require_POST
+def reset_admin_password(request):
+    configured_token = os.environ.get('ADMIN_PASSWORD_RESET_TOKEN', '')
+    supplied_token = request.POST.get('token', '')
+
+    if not configured_token or not secrets.compare_digest(supplied_token, configured_token):
+        return _password_reset_response(
+            {'success': False, 'error': 'Invalid or inactive reset token.'},
+            status=403,
+        )
+
+    password = request.POST.get('password', '')
+    confirmation = request.POST.get('password_confirmation', '')
+    if password != confirmation:
+        return _password_reset_response(
+            {'success': False, 'error': 'Passwords do not match.'},
+            status=400,
+        )
+
+    user_model = get_user_model()
+    user = user_model.objects.filter(username='Alee', is_superuser=True).first()
+    if user is None:
+        return _password_reset_response(
+            {'success': False, 'error': 'The configured administrator was not found.'},
+            status=404,
+        )
+
+    try:
+        validate_password(password, user=user)
+    except ValidationError as error:
+        return _password_reset_response({'success': False, 'errors': error.messages}, status=400)
+
+    token_digest = hashlib.sha256(configured_token.encode('utf-8')).hexdigest()
+    audit_marker = f'One-time admin password recovery: {token_digest}'
+    with transaction.atomic():
+        if LogEntry.objects.filter(
+            user=user,
+            action_flag=CHANGE,
+            change_message=audit_marker,
+        ).exists():
+            return _password_reset_response(
+                {'success': False, 'error': 'This reset token has already been used.'},
+                status=409,
+            )
+
+        user.set_password(password)
+        user.save(update_fields=['password'])
+        LogEntry.objects.log_actions(
+            user_id=user.pk,
+            queryset=[user],
+            action_flag=CHANGE,
+            change_message=audit_marker,
+        )
+
+    return _password_reset_response({
+        'success': True,
+        'message': 'Password updated. Remove ADMIN_PASSWORD_RESET_TOKEN from Render now.',
+    })
+
+
+def _password_reset_response(data, status=200):
+    response = JsonResponse(data, status=status)
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 def home(request):
