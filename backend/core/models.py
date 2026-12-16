@@ -1,5 +1,15 @@
+from datetime import timedelta
+from decimal import Decimal
+
 from django.db import models
+from django.conf import settings
+from django.core.validators import MinValueValidator, MaxValueValidator
+from django.utils import timezone
 from cloudinary.models import CloudinaryField
+
+
+def default_quote_valid_until():
+    return timezone.localdate() + timedelta(days=7)
 
 
 class ContactInquiry(models.Model):
@@ -39,6 +49,114 @@ class ContactInquiry(models.Model):
 
     def __str__(self):
         return f"{self.full_name} - {self.get_event_type_display()} - {self.event_date}"
+
+
+class AdminNotification(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='admin_notifications',
+    )
+    inquiry = models.ForeignKey(
+        ContactInquiry,
+        on_delete=models.CASCADE,
+        related_name='admin_notifications',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'inquiry'], name='unique_admin_inquiry_notification'),
+        ]
+
+    def __str__(self):
+        return f'Inquiry from {self.inquiry.full_name}'
+
+
+class Quote(models.Model):
+    inquiry = models.OneToOneField(
+        ContactInquiry,
+        on_delete=models.CASCADE,
+        related_name='quote',
+    )
+    event_location = models.CharField(max_length=300, blank=True)
+    valid_until = models.DateField(default=default_quote_valid_until)
+    discount_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
+    tax_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[
+            MinValueValidator(Decimal('0.00')),
+            MaxValueValidator(Decimal('100.00')),
+        ],
+        help_text='Optional tax percentage. Leave at 0 if not applicable.',
+    )
+    terms = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f'Quote for {self.inquiry.full_name}'
+
+    @property
+    def quote_number(self):
+        year = self.created_at.year if self.created_at else timezone.localdate().year
+        return f'AL-{year}-{self.pk:05d}' if self.pk else 'Draft'
+
+    @property
+    def subtotal(self):
+        return sum((item.line_total for item in self.items.all()), Decimal('0.00'))
+
+    @property
+    def taxable_amount(self):
+        return max(self.subtotal - self.discount_amount, Decimal('0.00'))
+
+    @property
+    def tax_amount(self):
+        return (self.taxable_amount * self.tax_rate / Decimal('100')).quantize(Decimal('0.01'))
+
+    @property
+    def total(self):
+        return self.taxable_amount + self.tax_amount
+
+
+class QuoteItem(models.Model):
+    quote = models.ForeignKey(Quote, on_delete=models.CASCADE, related_name='items')
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    quantity = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        default=Decimal('1.00'),
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    unit_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.00'))],
+        help_text='Amount in PKR.',
+    )
+
+    class Meta:
+        ordering = ['pk']
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def line_total(self):
+        return (self.quantity * self.unit_price).quantize(Decimal('0.01'))
 
 
 class Product(models.Model):

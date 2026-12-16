@@ -6,14 +6,17 @@ import secrets
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponseForbidden
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
+from django.utils import timezone
 from django.core.mail import EmailMessage
 from django.conf import settings
-from .models import Product, ProductImage, Testimonial, GalleryImage, HeroSlide
+from .models import AdminNotification, Product, ProductImage, Testimonial, GalleryImage, HeroSlide
 from .forms import ContactInquiryForm
 
 
@@ -23,6 +26,66 @@ logger = logging.getLogger(__name__)
 @require_GET
 def health_check(request):
     return JsonResponse({'status': 'ok'})
+
+
+@staff_member_required
+def admin_notification_list(request):
+    if not request.user.has_perm('core.view_contactinquiry'):
+        return HttpResponseForbidden()
+    notifications = AdminNotification.objects.filter(user=request.user).select_related('inquiry')
+    return render(request, 'admin/notifications.html', {'notifications': notifications})
+
+
+@require_GET
+@staff_member_required
+def admin_notification_status(request):
+    if not request.user.has_perm('core.view_contactinquiry'):
+        return JsonResponse({'error': 'Forbidden'}, status=403)
+
+    notifications = AdminNotification.objects.filter(user=request.user).select_related('inquiry')
+    recent = notifications[:6]
+    return JsonResponse({
+        'unread_count': notifications.filter(read_at__isnull=True).count(),
+        'notifications': [
+            {
+                'url': reverse('open_admin_notification', args=[notification.pk]),
+                'name': notification.inquiry.full_name,
+                'created_at': (
+                    f'{notification.created_at:%b} {notification.created_at.day}, '
+                    f'{notification.created_at.strftime("%I:%M %p").lstrip("0")}'
+                ),
+                'unread': notification.read_at is None,
+            }
+            for notification in recent
+        ],
+    })
+
+
+@staff_member_required
+def open_admin_notification(request, notification_id):
+    if not request.user.has_perm('core.view_contactinquiry'):
+        return HttpResponseForbidden()
+    notification = get_object_or_404(
+        AdminNotification.objects.select_related('inquiry'),
+        pk=notification_id,
+        user=request.user,
+    )
+    if notification.read_at is None:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=['read_at'])
+    return redirect('admin:core_contactinquiry_change', object_id=notification.inquiry_id)
+
+
+@require_POST
+@staff_member_required
+def mark_admin_notifications_read(request):
+    if not request.user.has_perm('core.view_contactinquiry'):
+        return HttpResponseForbidden()
+    AdminNotification.objects.filter(
+        user=request.user,
+        read_at__isnull=True,
+    ).update(read_at=timezone.now())
+    return redirect('admin_notifications')
 
 
 @require_POST

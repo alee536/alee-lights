@@ -26,15 +26,23 @@ body {
 }
 
 #branding h1 a {
+    align-items: center;
     color: #fff;
+    display: flex;
+    gap: 12px;
+}
+
+#branding .alee-admin-logo {
+    display: block;
+    height: auto;
+    max-height: 40px;
+    width: 156px;
 }
 
 #branding h1 span {
     color: #f1c96b;
     font-size: 9px;
     letter-spacing: .16em;
-    margin-left: 9px;
-    vertical-align: middle;
 }
 
 #user-tools {
@@ -50,6 +58,123 @@ body {
 
 #user-tools a:hover {
     color: #f1c96b;
+}
+
+.alee-notification-menu {
+    display: inline-flex;
+    margin-right: 12px;
+    position: relative;
+    vertical-align: middle;
+}
+
+.alee-notification-bell {
+    align-items: center;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 7px;
+    display: inline-flex;
+    height: 34px;
+    justify-content: center;
+    position: relative;
+    text-decoration: none;
+    width: 38px;
+}
+
+.alee-notification-bell svg {
+    fill: none;
+    height: 19px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+    width: 19px;
+}
+
+.alee-notification-count {
+    align-items: center;
+    background: #d54b3d;
+    border: 2px solid var(--alee-teal);
+    border-radius: 20px;
+    color: #fff;
+    display: inline-flex;
+    font-size: 9px;
+    font-weight: 700;
+    height: 17px;
+    justify-content: center;
+    min-width: 17px;
+    padding: 0 3px;
+    position: absolute;
+    right: -7px;
+    top: -6px;
+}
+
+.alee-notification-dropdown {
+    background: #fff;
+    border: 1px solid var(--alee-line);
+    border-radius: 9px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+    color: var(--alee-ink);
+    display: none;
+    min-width: 285px;
+    padding: 10px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 1100;
+}
+
+.alee-notification-menu:hover .alee-notification-dropdown,
+.alee-notification-menu:focus-within .alee-notification-dropdown {
+    display: block;
+}
+
+.alee-notification-dropdown > strong {
+    color: var(--alee-ink);
+    display: block;
+    font-size: 11px;
+    padding: 7px 8px;
+}
+
+#user-tools .alee-notification-item {
+    border-radius: 6px;
+    border-bottom: 0;
+    color: var(--alee-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.4;
+    padding: 9px 8px;
+    text-decoration: none;
+}
+
+#user-tools .alee-notification-item:hover,
+#user-tools .alee-notification-item.is-unread {
+    background: #fbf7eb;
+    color: var(--alee-teal);
+}
+
+.alee-notification-item span {
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.alee-notification-item time {
+    color: var(--alee-muted);
+    font-size: 9px;
+}
+
+.alee-notification-dropdown > p {
+    color: var(--alee-muted);
+    font-size: 10px;
+    padding: 4px 8px;
+}
+
+#user-tools .alee-notification-view-all {
+    border-top: 1px solid var(--alee-line);
+    color: var(--alee-teal);
+    display: block;
+    font-size: 10px;
+    margin-top: 5px;
+    padding: 10px 8px 5px;
 }
 
 #nav-sidebar {
@@ -546,6 +671,56 @@ a.button:hover {
 .alee-content-panel .module th,
 .alee-content-panel .module td {
     padding: 10px 12px;
+}
+
+.alee-notification-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.alee-notification-row {
+    align-items: center;
+    border-bottom: 1px solid #f0f0ed;
+    display: flex;
+    gap: 12px;
+    min-height: 68px;
+    padding: 8px 10px;
+    text-decoration: none;
+}
+
+.alee-notification-row:last-child {
+    border-bottom: 0;
+}
+
+.alee-notification-row.is-unread {
+    background: #fffcf3;
+}
+
+.alee-notification-row time {
+    color: var(--alee-muted);
+    font-size: 9px;
+    white-space: nowrap;
+}
+
+.alee-mark-read {
+    background: #f5f6f3 !important;
+    border: 1px solid var(--alee-line) !important;
+    color: var(--alee-teal) !important;
+    cursor: pointer;
+    font-size: 10px;
+    padding: 8px 11px;
+}
+
+.alee-quote-admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.alee-quote-email-pending {
+    color: var(--alee-muted);
+    font-size: 10px;
+    margin-top: 7px;
 }
 
 .alee-admin-thumbnail {

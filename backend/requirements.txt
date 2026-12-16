@@ -4,3 +4,4 @@ gunicorn>=21.0
 whitenoise>=6.0
 python-decouple>=3.8
 cloudinary>=1.40.0
+reportlab>=4.2

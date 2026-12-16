@@ -18,8 +18,21 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from core import views as core_views
 
 urlpatterns = [
+    path('admin/notifications/', core_views.admin_notification_list, name='admin_notifications'),
+    path('admin/notifications/status/', core_views.admin_notification_status, name='admin_notification_status'),
+    path(
+        'admin/notifications/<int:notification_id>/open/',
+        core_views.open_admin_notification,
+        name='open_admin_notification',
+    ),
+    path(
+        'admin/notifications/read-all/',
+        core_views.mark_admin_notifications_read,
+        name='mark_admin_notifications_read',
+    ),
     path('admin/', admin.site.urls),
     path('', include('core.urls')),
 ]

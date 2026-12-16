@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from decimal import Decimal
 import os
 from unittest.mock import patch
 
@@ -7,7 +8,7 @@ from django.contrib.auth import authenticate, get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import ContactInquiry
+from .models import AdminNotification, ContactInquiry, Quote, QuoteItem
 
 
 class AdminDashboardTests(TestCase):
@@ -45,6 +46,21 @@ class AdminDashboardTests(TestCase):
         self.assertContains(response, 'Alee Customer')
         self.assertContains(response, 'Manage your store')
         self.assertContains(response, 'Inquiries over the last 7 days')
+
+    def test_public_header_uses_supplied_ald_icon(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'images/alee-lights-ald-icon.png')
+        self.assertNotContains(response, 'images/alee-lights-logo-light.png')
+
+    def test_admin_branding_uses_dark_header_logo(self):
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(reverse('admin:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'images/alee-lights-logo-dark.png')
 
     def test_dashboard_hides_inquiry_data_without_model_permission(self):
         ContactInquiry.objects.create(
@@ -195,3 +211,108 @@ class AdminPasswordResetTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertIn('does not match', response.json()['error'])
+
+
+class AdminNotificationTests(TestCase):
+    def setUp(self):
+        self.admin_user = get_user_model().objects.create_superuser(
+            username='notifications-admin',
+            email='notifications@example.com',
+            password='test-password-123!',
+        )
+
+    def test_new_inquiry_creates_notification_and_bell_status(self):
+        inquiry = ContactInquiry.objects.create(
+            full_name='New Customer',
+            email='customer@example.com',
+            phone='03001234567',
+            event_date=date.today() + timedelta(days=14),
+            event_type='wedding',
+            rental_duration='5days',
+        )
+        notification = AdminNotification.objects.get(user=self.admin_user, inquiry=inquiry)
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(reverse('admin_notification_status'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['unread_count'], 1)
+        self.assertEqual(response.json()['notifications'][0]['name'], 'New Customer')
+        self.assertEqual(response.json()['notifications'][0]['url'], reverse(
+            'open_admin_notification',
+            args=[notification.pk],
+        ))
+
+    def test_opening_notification_marks_it_read_and_opens_inquiry(self):
+        inquiry = ContactInquiry.objects.create(
+            full_name='New Customer',
+            email='customer@example.com',
+            phone='03001234567',
+            event_date=date.today() + timedelta(days=14),
+            event_type='wedding',
+            rental_duration='5days',
+        )
+        notification = AdminNotification.objects.get(user=self.admin_user, inquiry=inquiry)
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(reverse('open_admin_notification', args=[notification.pk]))
+
+        self.assertRedirects(
+            response,
+            reverse('admin:core_contactinquiry_change', args=[inquiry.pk]),
+        )
+        notification.refresh_from_db()
+        self.assertIsNotNone(notification.read_at)
+
+
+class QuoteAdminTests(TestCase):
+    def setUp(self):
+        self.admin_user = get_user_model().objects.create_superuser(
+            username='quote-admin',
+            email='quote@example.com',
+            password='test-password-123!',
+        )
+        self.inquiry = ContactInquiry.objects.create(
+            full_name='Quote Customer',
+            email='customer@example.com',
+            phone='03001234567',
+            event_date=date.today() + timedelta(days=14),
+            event_type='wedding',
+            rental_duration='5days',
+        )
+        self.quote = Quote.objects.create(
+            inquiry=self.inquiry,
+            event_location='Bahria Town, Lahore',
+            discount_amount=Decimal('100.00'),
+            tax_rate=Decimal('5.00'),
+        )
+        QuoteItem.objects.create(
+            quote=self.quote,
+            name='Garden lighting package',
+            description='Warm LED string lights and setup.',
+            quantity=Decimal('2.00'),
+            unit_price=Decimal('1250.00'),
+        )
+        self.client.force_login(self.admin_user)
+
+    def test_quote_totals_include_discount_and_optional_tax(self):
+        self.assertEqual(self.quote.subtotal, Decimal('2500.00'))
+        self.assertEqual(self.quote.tax_amount, Decimal('120.00'))
+        self.assertEqual(self.quote.total, Decimal('2520.00'))
+
+    def test_quote_pdf_download_is_admin_protected_and_valid(self):
+        response = self.client.get(reverse('admin:core_quote_pdf', args=[self.quote.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('.pdf', response['Content-Disposition'])
+        self.assertTrue(b''.join(response.streaming_content).startswith(b'%PDF'))
+
+    def test_quote_admin_displays_pdf_action_and_email_setup_notice(self):
+        response = self.client.get(reverse('admin:core_quote_change', args=[self.quote.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Download quote PDF')
+        self.assertContains(response, 'Email quote')
+        self.assertContains(response, 'setup pending')
+        self.assertContains(response, 'Bahria Town, Lahore')

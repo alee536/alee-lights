@@ -12,5 +12,39 @@
 {% endblock %}
 
 {% block branding %}
-    <h1 id="site-name"><a href="{% url 'admin:index' %}">AleeLights <span>CONTROL CENTER</span></a></h1>
+    <h1 id="site-name">
+        <a href="{% url 'admin:index' %}" aria-label="AleeLights Control Center">
+            <img class="alee-admin-logo" src="{% static 'images/alee-lights-logo-dark.png' %}" alt="Alee Lights Decoration">
+            <span>CONTROL CENTER</span>
+        </a>
+    </h1>
+{% endblock %}
+
+{% block userlinks %}
+    {% if admin_unread_count != None %}
+        <div class="alee-notification-menu">
+            <a class="alee-notification-bell" href="{% url 'admin_notifications' %}" aria-label="Notifications" data-notification-endpoint="{% url 'admin_notification_status' %}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                <span class="alee-notification-count" {% if not admin_unread_count %}hidden{% endif %}>{{ admin_unread_count }}</span>
+            </a>
+            <div class="alee-notification-dropdown" data-notification-list>
+                <strong>Notifications</strong>
+                {% for notification in admin_recent_notifications %}
+                    <a class="alee-notification-item {% if not notification.read_at %}is-unread{% endif %}" href="{% url 'open_admin_notification' notification.pk %}">
+                        <span>{{ notification.inquiry.full_name }} sent an inquiry</span>
+                        <time>{{ notification.created_at|date:"M j, g:i a" }}</time>
+                    </a>
+                {% empty %}
+                    <p>No inquiries yet.</p>
+                {% endfor %}
+                <a class="alee-notification-view-all" href="{% url 'admin_notifications' %}">View all notifications</a>
+            </div>
+        </div>
+    {% endif %}
+    {{ block.super }}
+{% endblock %}
+
+{% block extrabody %}
+    {{ block.super }}
+    <script src="{% static 'js/admin_notifications.js' %}" defer></script>
 {% endblock %}
