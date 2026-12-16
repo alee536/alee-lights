@@ -20,6 +20,25 @@ body {
     width: auto;
 }
 
+.footer-logo {
+    display: block;
+    height: auto;
+    max-width: 340px;
+    width: 100%;
+}
+
+.footer-logo-dark {
+    display: none;
+}
+
+html.dark .footer-logo-light {
+    display: none;
+}
+
+html.dark .footer-logo-dark {
+    display: block;
+}
+
 @media (max-width: 640px) {
     .site-logo {
         height: 54px;

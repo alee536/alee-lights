@@ -47,12 +47,13 @@ class AdminDashboardTests(TestCase):
         self.assertContains(response, 'Manage your store')
         self.assertContains(response, 'Inquiries over the last 7 days')
 
-    def test_public_header_uses_supplied_ald_icon(self):
+    def test_public_header_and_footer_use_brand_assets(self):
         response = self.client.get(reverse('home'))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'images/alee-lights-ald-icon.png')
-        self.assertNotContains(response, 'images/alee-lights-logo-light.png')
+        self.assertContains(response, 'images/alee-lights-logo-light.png')
+        self.assertContains(response, 'images/alee-lights-logo-dark.png')
 
     def test_admin_branding_uses_dark_header_logo(self):
         self.client.force_login(self.admin_user)

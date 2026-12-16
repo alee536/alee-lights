@@ -15,6 +15,8 @@ import os
 import cloudinary
 import cloudinary.uploader
 import cloudinary.api
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Backend paths live under /backend; templates and assets live under /frontend.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -111,13 +113,24 @@ WSGI_APPLICATION = 'aleelights.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# Database: SQLite for both development and production
+# SQLite is convenient locally. Render must use a persistent external database.
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
+DATABASE_URL = os.environ.get('DATABASE_URL')
+if DATABASE_URL:
+    DATABASES['default'] = dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=600,
+        ssl_require=not DEBUG,
+    )
+elif os.environ.get('RENDER', '').lower() == 'true':
+    raise ImproperlyConfigured(
+        'Set DATABASE_URL to a persistent database on Render before deploying.'
+    )
 
 
 # Password validation

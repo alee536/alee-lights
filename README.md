@@ -24,9 +24,9 @@ Premium outdoor light decoration rental service based in Bahria Town, Lahore. Bu
 | Backend | Django, Python |
 | Frontend | Django templates, Tailwind CSS CDN, Lucide Icons |
 | Fonts | Playfair Display, Montserrat |
-| Database | SQLite for development |
+| Database | SQLite for development; PostgreSQL via `DATABASE_URL` on Render |
 | Email | Gmail SMTP |
-| Hosting | PythonAnywhere |
+| Hosting | Render |
 
 ## Folder Structure
 
@@ -72,6 +72,12 @@ python manage.py runserver
 For local development, you can also keep `EMAIL_HOST_PASSWORD=...` in a root `.env` file or in `backend/.env`.
 
 Render's Free web services block outbound SMTP on ports 25, 465, and 587. Quote requests are saved before the notification email is attempted, and SMTP connections have a short timeout so an email failure does not prevent the quote from being accepted. To receive email notifications from Render Free, use an email provider's HTTPS API instead of SMTP.
+
+## Persistent data on Render
+
+Render web-service files are ephemeral across deploys. The app uses Cloudinary for uploaded image files, but gallery entries and other records are stored in the database. For production, create a PostgreSQL database and set the web service's `DATABASE_URL` environment variable to that database's internal connection URL. Keep the database in the same region as the web service when possible. The app intentionally refuses to start on Render if `DATABASE_URL` is missing, rather than silently saving new records to temporary SQLite storage.
+
+Ensure the Render deploy command runs `python manage.py migrate` from the `backend` directory before starting Gunicorn. Local development continues to use SQLite when `DATABASE_URL` is not set.
 
 ## Admin Panel
 
