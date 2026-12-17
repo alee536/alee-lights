@@ -65,6 +65,13 @@ class AdminDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'images/alee-lights-logo-dark.png')
 
+    def test_admin_login_uses_custom_readable_styles(self):
+        response = self.client.get(reverse('admin:login'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="login-form"')
+        self.assertContains(response, 'css/admin.css')
+
     def test_dashboard_hides_inquiry_data_without_model_permission(self):
         ContactInquiry.objects.create(
             full_name='Private Customer',
