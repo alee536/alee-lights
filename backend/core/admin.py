@@ -98,10 +98,20 @@ class ContactInquiryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(ImagePreviewAdmin):
-    list_display = ['image_thumbnail', 'name', 'category', 'price_3days', 'price_10days', 'is_featured', 'order']
+    list_display = [
+        'image_thumbnail',
+        'name',
+        'category',
+        'price_3days',
+        'price_5days',
+        'price_7days',
+        'price_10days',
+        'is_featured',
+        'order',
+    ]
     list_display_links = ['name']
     list_filter = ['category', 'is_featured']
-    list_editable = ['is_featured', 'order']
+    list_editable = ['price_3days', 'price_5days', 'price_7days', 'price_10days', 'is_featured', 'order']
     search_fields = ['name']
     inlines = [ProductImageInline]
 

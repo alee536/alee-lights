@@ -9,7 +9,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import AdminNotification, ContactInquiry, Quote, QuoteItem
+from .models import AdminNotification, ContactInquiry, Product, ProductImage, Quote, QuoteItem
 
 
 class AdminDashboardTests(TestCase):
@@ -71,6 +71,23 @@ class AdminDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="login-form"')
         self.assertContains(response, 'css/admin.css')
+
+    def test_product_admin_can_edit_package_prices_and_images(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse('admin:core_product_add'))
+
+        self.assertEqual(response.status_code, 200)
+        for field in ('price_3days', 'price_5days', 'price_7days', 'price_10days', 'image'):
+            self.assertContains(response, f'name="{field}"')
+
+        from django.contrib import admin
+
+        product_admin = admin.site._registry[Product]
+        self.assertIn('price_3days', product_admin.list_editable)
+        self.assertIn('price_5days', product_admin.list_editable)
+        self.assertIn('price_7days', product_admin.list_editable)
+        self.assertIn('price_10days', product_admin.list_editable)
+        self.assertEqual(product_admin.inlines[0].model, ProductImage)
 
     def test_dashboard_hides_inquiry_data_without_model_permission(self):
         ContactInquiry.objects.create(
